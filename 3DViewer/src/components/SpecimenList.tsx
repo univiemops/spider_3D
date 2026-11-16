@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import { modelOptions, noRating, photoOptions, useSpecimenFilters } from '../hooks/useSpecimenFilters'
+import { modelOptions, notesOptions, noValue, photoOptions, useSpecimenFilters } from '../hooks/useSpecimenFilters'
 import { Button, FilterSelect, Panel, SearchField, Status } from './ui'
 
 export function SpecimenList({
@@ -27,11 +27,16 @@ export function SpecimenList({
     setPhoto,
     provider,
     setProvider,
-    activeRating,
+    ratingFilter,
     setRating,
+    processingFilter,
+    setProcessing,
+    qualityFilter,
+    setQuality,
+    notesAvailable,
+    activeNotes,
+    setNotes,
     providers,
-    ratingsAvailable,
-    ratingOptions,
     selectedFilters,
     hasActiveFilters,
     clearFilters,
@@ -72,8 +77,14 @@ export function SpecimenList({
             <FilterSelect label="Source photo" all="Any photo availability" value={photo} onChange={setPhoto} options={photoOptions} />
             {providers.length > 0 && <FilterSelect label="Model provider" all="All providers" value={provider} onChange={setProvider}
               options={providers.map((name) => ({ value: name, label: name }))} />}
-            {ratingsAvailable && <FilterSelect label="Acceptance rating" all="All ratings" value={activeRating} onChange={setRating}
-              options={[...ratingOptions, { value: noRating, label: 'Unrated' }]} />}
+            {ratingFilter.available && <FilterSelect label="Acceptance rating" all="All ratings" value={ratingFilter.active} onChange={setRating}
+              options={[...ratingFilter.options, { value: noValue, label: 'Unrated' }]} />}
+            {processingFilter.available && <FilterSelect label="Image processing" all="All processing statuses" value={processingFilter.active} onChange={setProcessing}
+              options={[...processingFilter.options, { value: noValue, label: 'Unset' }]} />}
+            {qualityFilter.available && <FilterSelect label="3D model quality" all="All quality ratings" value={qualityFilter.active} onChange={setQuality}
+              options={[...qualityFilter.options, { value: noValue, label: 'Unrated' }]} />}
+            {notesAvailable && <FilterSelect label="Notes" all="Any notes status" value={activeNotes} onChange={setNotes}
+              options={notesOptions} />}
           </div>
         </div>
         {hasActiveFilters && (

@@ -30,7 +30,6 @@ function Workspace({
   const [csvPath, setCsvPath] = useState(tables[0]?.path)
   const csvFile = tables.find(({ path }) => path === csvPath)
   const csv = useCsv(csvFile)
-  const ratings = csv.document && csv.rows ? csv.document.acceptanceRatings(csv.rows) : undefined
   const specimen = specimens.find(({ id }) => id === selectedId)
     ?? specimens.find(({ image, models }) => image && models.length)
     ?? specimens[0]
@@ -38,7 +37,7 @@ function Workspace({
   const version = versionSelection.id === specimen?.id ? versionSelection.version : defaultVersion
   const setVersion = (next: string) => setVersionSelection({ id: specimen?.id, version: next })
 
-  const filters = useSpecimenFilters(specimens, specimen?.id, ratings)
+  const filters = useSpecimenFilters(specimens, specimen?.id, csv.document, csv.rows)
   const isGallery = view === 'gallery'
   const gridColsClass = isGallery
     ? (sidebarCollapsed ? 'lg:grid-cols-gallery' : 'lg:grid-cols-gallery-open')

@@ -108,21 +108,25 @@ export class CsvDocument {
     return { afterIndex, row }
   }
 
-  acceptanceRatings(rows: string[][]) {
+  columnValues(rows: string[][], ...names: string[]) {
     const filename = this.column('file name')
-    const rating = this.column('acceptance rating')
-    if (filename === -1 || rating === -1) return undefined
+    const targetCol = names.map((name) => this.column(name)).find((index) => index !== -1) ?? -1
+    if (filename === -1 || targetCol === -1) return undefined
 
-    const ratings = new Map<string, Set<string>>()
+    const valuesBySpecimen = new Map<string, Set<string>>()
     for (const row of rows) {
-      const id = specimenId(row[filename]).toLowerCase()
-      const label = row[rating].trim()
+      const id = specimenId(row[filename] ?? '').toLowerCase()
+      const label = (row[targetCol] ?? '').trim()
       if (!id || !label) continue
-      const values = ratings.get(id) ?? new Set<string>()
+      const values = valuesBySpecimen.get(id) ?? new Set<string>()
       values.add(label)
-      ratings.set(id, values)
+      valuesBySpecimen.set(id, values)
     }
-    return ratings
+    return valuesBySpecimen
+  }
+
+  acceptanceRatings(rows: string[][]) {
+    return this.columnValues(rows, 'acceptance rating')
   }
 
   serialize(rows: string[][]) {
