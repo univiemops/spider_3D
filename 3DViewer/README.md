@@ -1,0 +1,36 @@
+# Scientific 3D Viewer
+
+Local research workspace for browsing source photographs, inspecting generated 3D models, and editing CSV metadata.
+
+## Run locally
+
+```powershell
+npm.cmd install
+npm.cmd run dev
+```
+
+Open the local URL Vite prints. The viewer uses the parent repository folder (`../`) by default. To point it at another dataset, set `DATASET_ROOT` in `3DViewer/.env.local` (or `3DViewer/.env`) or in your shell before starting Vite.
+
+```powershell
+$env:DATASET_ROOT = 'C:\path\to\research-folder'
+npm.cmd run dev
+```
+
+The server scans `data/` and `models/` inside that folder. It supports JPEG, PNG, WebP, GLB, and CSV, including uppercase extensions. It groups media by filename stem and prefers the original photo in `_All` when there are rating-folder copies. Each GLB remains available under its provider folder name.
+
+The header theme switch follows the system preference until a theme is chosen, then remembers that choice in the browser. The compact Filters button opens controls for photo availability, model availability, provider, and acceptance rating. Active filters can be removed individually or reset together. The 3D preview has a Show grid checkbox that stays selected when switching models. The rating filter uses the open CSV, including draft edits, when it has the File Name and Acceptance Rating columns.
+
+Click the source photo or use Fullscreen 3D to expand a preview. The 3D viewer offers Lit (original materials), Unlit (base color and texture), Grey, and Wireframe shading. Hover, focus, or tap Model info to inspect the loaded mesh vertex count, distinct texture resolutions, and whether it uses a PBR material.
+
+CSV edits are stored as browser drafts and can be exported as a new CSV. The source files are served read-only. A draft is only restored when its source CSV matches the version it was edited against.
+
+`npm.cmd run build` builds the frontend. Use `npm.cmd run preview` locally to serve the built frontend and the dataset API together. Static hosting of `dist/` requires a compatible dataset API.
+
+## Structure
+
+- `server/dataset.ts` discovers and streams local assets for Vite development and preview.
+- `src/domain/` holds the dataset, CSV document, and Three.js scene classes.
+- `src/hooks/` loads data and manages browser drafts.
+- `src/components/` holds the reusable React controls and research views.
+- `src/index.css` defines the shared Tailwind design tokens.
+
