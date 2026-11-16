@@ -7,13 +7,13 @@ function draftKey(path: string) {
   return 'scientific-viewer/csv/' + path
 }
 
-function readDraft(key: string, source: string, original: string[][]) {
+function readDraft(key: string, source: string, original: string[][], columnCount: number) {
   try {
     const stored = localStorage.getItem(key)
     if (stored) {
       const draft = JSON.parse(stored) as { source: string; rows: string[][] }
-      if (draft.source === source && draft.rows.length === original.length &&
-          draft.rows.every((row, index) => Array.isArray(row) && row.length === original[index].length &&
+      if (draft.source === source && Array.isArray(draft.rows) && draft.rows.length >= original.length &&
+          draft.rows.every((row) => Array.isArray(row) && row.length === columnCount &&
             row.every((cell) => typeof cell === 'string'))) return draft.rows
     }
   } catch {
@@ -36,7 +36,7 @@ export function useCsv(file: Asset | undefined) {
     fetchText(url, controller.signal).then((source) => {
       const document = new CsvDocument(source)
       if (!controller.signal.aborted) {
-        setState({ path, source, document, rows: readDraft(draftKey(path), source, document.rows) })
+        setState({ path, source, document, rows: readDraft(draftKey(path), source, document.rows, document.headers.length) })
       }
     }).catch((error: Error) => {
       if (!controller.signal.aborted) setState({ path, error: error.message })
@@ -46,8 +46,10 @@ export function useCsv(file: Asset | undefined) {
 
   const current = state?.path === path ? state : undefined
   const { document, rows, source, error } = current ?? {}
-  const dirty = Boolean(rows && document && rows.some((row, index) =>
-    row.some((cell, column) => cell !== document.rows[index][column])))
+  const dirty = Boolean(rows && document && (
+    rows.length !== document.rows.length ||
+    rows.some((row, index) => row.some((cell, column) => cell !== document.rows[index]?.[column]))
+  ))
 
   function save(next: string[][]) {
     if (!current || !path || !document) return
@@ -68,6 +70,24 @@ export function useCsv(file: Asset | undefined) {
       : cells))
   }
 
-  return { document, rows, error, dirty, storageError, edit, reset: () => document && save(document.rows) }
+  function addVersionRow(specimen: string, version: string) {
+    if (!rows || !document) return
+    if (document.matchingRowIndices(rows, specimen, version).size > 0) return
+    const { afterIndex, row } = document.createVersionRow(rows, specimen, version)
+    const next = [...rows]
+    next.splice(afterIndex + 1, 0, row)
+    save(next)
+  }
+
+  return {
+    document,
+    rows,
+    error,
+    dirty,
+    storageError,
+    edit,
+    addVersionRow,
+    reset: () => document && save(document.rows),
+  }
 }
 

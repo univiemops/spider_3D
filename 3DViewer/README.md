@@ -16,7 +16,7 @@ $env:DATASET_ROOT = 'C:\path\to\research-folder'
 npm.cmd run dev
 ```
 
-The server scans `data/` and `models/` inside that folder. It supports JPEG, PNG, WebP, GLB, and CSV, including uppercase extensions. It groups media by filename stem and prefers the original photo in `_All` when there are rating-folder copies. Each GLB remains available under its provider folder name.
+The server scans `data/` and `models/` inside that folder. It supports JPEG, PNG, WebP, GLB, and CSV, including uppercase extensions. It groups media by base specimen stem (stripping version suffixes such as `_v2`) and prefers the original photo in `_All` when there are rating-folder copies. Additional versions (e.g. `Sp_010_v2.glb` or `Sp_010_v2.jpg`) are grouped under the same specimen (`Sp_010`), appear as versioned options (`tripo (v1)`, `tripo (v2)`) in the 3D model dropdown, and link to their corresponding version row in the CSV (`Sp_010.jpg` vs `Sp_010_v2.jpg`).
 
 The header offers **Default** and **Gallery** view modes alongside the theme switch (which follows the system preference until a theme is chosen, then remembers that choice in the browser). **Gallery** mode places a taller side-by-side photo and 3D model comparison next to a right-hand **CSV metadata** sidebar showing only the selected specimen's columns stacked vertically. The left **Specimens** sidebar can be collapsed (`«`) to give the comparison maximum width while keeping Previous/Next navigation in the specimen header bar.
 

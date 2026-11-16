@@ -4,6 +4,7 @@ import { SpecimenList } from './components/SpecimenList'
 import { SpecimenPreview } from './components/SpecimenPreview'
 import { ThemeSwitch } from './components/ThemeSwitch'
 import { Button, Status } from './components/ui'
+import { versionStem, versionTag } from './domain/dataset'
 import type { Dataset } from './domain/dataset'
 import { useCsv } from './hooks/useCsv'
 import { useDataset } from './hooks/useDataset'
@@ -16,12 +17,17 @@ function Workspace({ dataset, view }: { dataset: Dataset; view: ViewMode }) {
   const [showGrid, setShowGrid] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [selectedId, setSelectedId] = useState<string>()
+  const [versionSelection, setVersionSelection] = useState<{ id?: string; version: string }>({ version: 'v1' })
   const [csvPath, setCsvPath] = useState(tables[0]?.path)
   const csv = useCsv(tables.find(({ path }) => path === csvPath))
   const ratings = csv.document && csv.rows ? csv.document.acceptanceRatings(csv.rows) : undefined
   const specimen = specimens.find(({ id }) => id === selectedId)
     ?? specimens.find(({ image, models }) => image && models.length)
     ?? specimens[0]
+  const defaultVersion = specimen?.models[0] ? versionTag(specimen.models[0].path) : 'v1'
+  const version = versionSelection.id === specimen?.id ? versionSelection.version : defaultVersion
+  const setVersion = (next: string) => setVersionSelection({ id: specimen?.id, version: next })
+
   const filters = useSpecimenFilters(specimens, specimen?.id, ratings)
   const isGallery = view === 'gallery'
   const gridColsClass = isGallery
@@ -37,7 +43,11 @@ function Workspace({ dataset, view }: { dataset: Dataset; view: ViewMode }) {
               <span aria-hidden="true">»</span> Specimens ({filters.filtered.length})
             </Button>
           )}
-          {specimen && <p className="font-mono text-lg font-semibold">Specimen {specimen.id}</p>}
+          {specimen && (
+            <p className="font-mono text-lg font-semibold">
+              Specimen {versionStem(specimen.id, version)}
+            </p>
+          )}
         </div>
         {sidebarCollapsed && (
           <div className="flex items-center gap-xs" role="group" aria-label="Specimen navigation">
@@ -67,18 +77,51 @@ function Workspace({ dataset, view }: { dataset: Dataset; view: ViewMode }) {
         {isGallery ? (
           <>
             <div className="min-w-0">
-              {specimen
-                ? <SpecimenPreview key={specimen.id} specimen={specimen} showGrid={showGrid} onGridChange={setShowGrid} large />
-                : <Status>No images or models found.</Status>}
+              {specimen ? (
+                <SpecimenPreview
+                  key={specimen.id}
+                  specimen={specimen}
+                  version={version}
+                  onVersionChange={setVersion}
+                  showGrid={showGrid}
+                  onGridChange={setShowGrid}
+                  large
+                />
+              ) : <Status>No images or models found.</Status>}
             </div>
-            <CsvEditor files={tables} path={csvPath} onSelect={setCsvPath} csv={csv} specimen={specimen?.id} variant="sidebar" />
+            <CsvEditor
+              files={tables}
+              path={csvPath}
+              onSelect={setCsvPath}
+              csv={csv}
+              specimen={specimen}
+              version={version}
+              onVersionChange={setVersion}
+              variant="sidebar"
+            />
           </>
         ) : (
           <div className="grid min-w-0 gap-md">
-            {specimen
-              ? <SpecimenPreview key={specimen.id} specimen={specimen} showGrid={showGrid} onGridChange={setShowGrid} />
-              : <Status>No images or models found.</Status>}
-            <CsvEditor files={tables} path={csvPath} onSelect={setCsvPath} csv={csv} specimen={specimen?.id} variant="table" />
+            {specimen ? (
+              <SpecimenPreview
+                key={specimen.id}
+                specimen={specimen}
+                version={version}
+                onVersionChange={setVersion}
+                showGrid={showGrid}
+                onGridChange={setShowGrid}
+              />
+            ) : <Status>No images or models found.</Status>}
+            <CsvEditor
+              files={tables}
+              path={csvPath}
+              onSelect={setCsvPath}
+              csv={csv}
+              specimen={specimen}
+              version={version}
+              onVersionChange={setVersion}
+              variant="table"
+            />
           </div>
         )}
       </div>

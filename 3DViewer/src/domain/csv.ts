@@ -1,5 +1,5 @@
 import { parse } from 'csv-parse/browser/esm/sync'
-import { fileName, specimenId } from './dataset'
+import { fileName, specimenId, versionStem, versionTag } from './dataset'
 
 const delimiters = [';', ',', '\t'] as const
 
@@ -59,22 +59,53 @@ export class CsvDocument {
     return header === 'notes' || header === 'documentation' || header === 'report notes'
   }
 
-  matchingRowIndices(rows: string[][], specimen: string | undefined): Set<number> {
+  matchingRowIndices(rows: string[][], specimen: string | undefined, version?: string): Set<number> {
     const filename = this.column('file name')
     if (filename < 0 || !specimen) return new Set()
-    const target = specimen.toLowerCase()
-    const exact = new Set<number>()
-    rows.forEach((row, index) => {
-      if (specimenId(row[filename]).toLowerCase() === target) exact.add(index)
-    })
-    if (exact.size > 0) return exact
+    const targetSpecimen = specimen.toLowerCase()
+    const targetVersion = version?.toLowerCase()
+    const matched = new Set<number>()
 
-    const baseMatch = target.match(/^sp_\d+/)?.[0]
-    if (!baseMatch) return exact
     rows.forEach((row, index) => {
-      if (specimenId(row[filename]).toLowerCase() === baseMatch) exact.add(index)
+      const cell = row[filename] ?? ''
+      if (specimenId(cell).toLowerCase() !== targetSpecimen) return
+      if (!targetVersion || versionTag(cell) === targetVersion) {
+        matched.add(index)
+      }
     })
-    return exact
+    return matched
+  }
+
+  versionsForSpecimen(rows: string[][], specimen: string | undefined): string[] {
+    const filename = this.column('file name')
+    if (filename < 0 || !specimen) return []
+    const targetSpecimen = specimen.toLowerCase()
+    const versions = new Set<string>()
+    for (const row of rows) {
+      const cell = row[filename] ?? ''
+      if (specimenId(cell).toLowerCase() === targetSpecimen) {
+        versions.add(versionTag(cell))
+      }
+    }
+    return [...versions].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+  }
+
+  createVersionRow(rows: string[][], specimen: string, version: string): { afterIndex: number; row: string[] } {
+    const filename = this.column('file name')
+    const rating = this.column('acceptance rating')
+    const allSpecimenRows = [...this.matchingRowIndices(rows, specimen)]
+    const afterIndex = allSpecimenRows.at(-1) ?? rows.length - 1
+    const baseRow = allSpecimenRows.length > 0 ? rows[allSpecimenRows[0]] : undefined
+    const baseFile = filename >= 0 && baseRow ? baseRow[filename] : ''
+    const extMatch = baseFile.match(/\.[^.]+$/)
+    const ext = extMatch ? extMatch[0] : '.jpg'
+
+    const row = this.headers.map((_, col) => {
+      if (col === filename) return `${versionStem(specimen, version)}${ext}`
+      if (col === rating && baseRow) return baseRow[rating] ?? ''
+      return ''
+    })
+    return { afterIndex, row }
   }
 
   acceptanceRatings(rows: string[][]) {

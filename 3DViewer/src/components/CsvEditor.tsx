@@ -1,11 +1,19 @@
 import { useState } from 'react'
 import type { CsvDocument } from '../domain/csv'
-import { fileName } from '../domain/dataset'
-import type { Asset } from '../domain/dataset'
+import { fileName, specimenVersions, versionStem } from '../domain/dataset'
+import type { Asset, Specimen } from '../domain/dataset'
 import type { useCsv } from '../hooks/useCsv'
 import { Button, Panel, SearchField, Status } from './ui'
 
 const pageSize = 20
+
+function nextVersionTag(versions: string[]) {
+  const maxNum = versions.reduce((max, tag) => {
+    const match = tag.match(/\d+/)
+    return match ? Math.max(max, Number(match[0])) : max
+  }, 1)
+  return `v${maxNum + 1}`
+}
 
 function CsvCellField({
   document,
@@ -60,8 +68,20 @@ function DraftStatus({ dirty, storageError }: { dirty: boolean; storageError: bo
   )
 }
 
-function CsvTable({ file, specimen, csv }: { file: Asset; specimen: string | undefined; csv: ReturnType<typeof useCsv> }) {
-  const { document, rows, error, dirty, storageError, edit, reset } = csv
+function CsvTable({
+  file,
+  specimen,
+  version,
+  onVersionChange,
+  csv,
+}: {
+  file: Asset
+  specimen: Specimen | undefined
+  version: string
+  onVersionChange: (version: string) => void
+  csv: ReturnType<typeof useCsv>
+}) {
+  const { document, rows, error, dirty, storageError, edit, addVersionRow, reset } = csv
   const [query, setQuery] = useState('')
   const [onlySelected, setOnlySelected] = useState(false)
   const [page, setPage] = useState(0)
@@ -70,11 +90,14 @@ function CsvTable({ file, specimen, csv }: { file: Asset; specimen: string | und
   if (!document.headers.length) return <Status>This CSV is empty.</Status>
 
   const filenameColumn = document.column('file name')
-  const matchingIndices = document.matchingRowIndices(rows, specimen)
-  const matching = (index: number) => matchingIndices.has(index)
+  const specimenId = specimen?.id
+  const allSpecimenIndices = document.matchingRowIndices(rows, specimenId)
+  const activeVersionIndices = document.matchingRowIndices(rows, specimenId, version)
+  const versions = specimen ? specimenVersions(specimen, document.versionsForSpecimen(rows, specimen.id)) : ['v1']
+  const nextVer = nextVersionTag(versions)
   const term = query.trim().toLowerCase()
   const filtered = rows.map((cells, index) => ({ cells, index })).filter(({ cells, index }) =>
-    (!onlySelected || matching(index)) && cells.some((value) => value.toLowerCase().includes(term)))
+    (!onlySelected || allSpecimenIndices.has(index)) && cells.some((value) => value.toLowerCase().includes(term)))
   const lastPage = Math.max(0, Math.ceil(filtered.length / pageSize) - 1)
   const currentPage = Math.min(page, lastPage)
   const pageRows = filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize)
@@ -87,11 +110,21 @@ function CsvTable({ file, specimen, csv }: { file: Asset; specimen: string | und
             <div className="w-full sm:w-csv-search">
               <SearchField label="Search CSV" value={query} onChange={(value) => { setQuery(value); setPage(0) }} />
             </div>
-            {filenameColumn >= 0 && specimen && <label className="flex items-center gap-xs text-sm text-muted">
-              <input type="checkbox" checked={onlySelected}
-                onChange={(event) => { setOnlySelected(event.target.checked); setPage(0) }} />
-              Selected specimen only
-            </label>}
+            {filenameColumn >= 0 && specimenId && (
+              <>
+                <label className="flex items-center gap-xs text-sm text-muted">
+                  <input type="checkbox" checked={onlySelected}
+                    onChange={(event) => { setOnlySelected(event.target.checked); setPage(0) }} />
+                  Selected specimen only
+                </label>
+                <Button compact onClick={() => {
+                  addVersionRow(specimenId, nextVer)
+                  onVersionChange(nextVer)
+                }}>
+                  + Add {nextVer} row
+                </Button>
+              </>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-xs">
             <Button disabled={!dirty} onClick={reset}>Reset edits</Button>
@@ -112,7 +145,7 @@ function CsvTable({ file, specimen, csv }: { file: Asset; specimen: string | und
             </thead>
             <tbody>
               {pageRows.map(({ cells, index }) => (
-                <tr key={index} className={matching(index) ? 'bg-selected' : undefined}>
+                <tr key={index} className={activeVersionIndices.has(index) ? 'bg-selected' : allSpecimenIndices.has(index) ? 'bg-subtle' : undefined}>
                   <th scope="row" className="border-t border-line px-md py-xs font-mono text-xs font-normal text-muted">{index + 1}</th>
                   {cells.map((value, column) => (
                     <td key={column} className="border-t border-line px-sm py-xs">
@@ -138,22 +171,56 @@ function CsvTable({ file, specimen, csv }: { file: Asset; specimen: string | und
   )
 }
 
-function CsvSpecimenStack({ file, specimen, csv }: { file: Asset; specimen: string | undefined; csv: ReturnType<typeof useCsv> }) {
-  const { document, rows, error, dirty, storageError, edit, reset } = csv
+function CsvSpecimenStack({
+  file,
+  specimen,
+  version,
+  onVersionChange,
+  csv,
+}: {
+  file: Asset
+  specimen: Specimen | undefined
+  version: string
+  onVersionChange: (version: string) => void
+  csv: ReturnType<typeof useCsv>
+}) {
+  const { document, rows, error, dirty, storageError, edit, addVersionRow, reset } = csv
   if (error) return <Status>{error}</Status>
   if (!document || !rows) return <Status>Loading CSV…</Status>
   if (!document.headers.length) return <Status>This CSV is empty.</Status>
 
-  const matchingIndices = [...document.matchingRowIndices(rows, specimen)]
+  const specimenId = specimen?.id
+  const versions = specimen ? specimenVersions(specimen, document.versionsForSpecimen(rows, specimen.id)) : ['v1']
+  const nextVer = nextVersionTag(versions)
+  const matchingIndices = [...document.matchingRowIndices(rows, specimenId, version)]
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-xs border-b border-line bg-subtle px-md py-xs">
-        <span className="text-xs font-medium text-muted">Selected specimen only</span>
-        {matchingIndices.length > 0 && (
-          <span className="font-mono text-xs text-muted">
-            {matchingIndices.map((idx) => `Row ${idx + 1}`).join(', ')}
-          </span>
+      <div className="grid gap-xs border-b border-line bg-subtle px-md py-xs">
+        <div className="flex flex-wrap items-center justify-between gap-xs">
+          <span className="text-xs font-medium text-muted">Selected specimen only</span>
+          {matchingIndices.length > 0 && (
+            <span className="font-mono text-xs text-muted">
+              {matchingIndices.map((idx) => `Row ${idx + 1}`).join(', ')}
+            </span>
+          )}
+        </div>
+        {specimenId && (
+          <div className="flex flex-wrap items-center justify-between gap-xs">
+            <div className="flex flex-wrap items-center gap-2xs" role="group" aria-label="Specimen version">
+              {versions.map((ver) => (
+                <Button key={ver} compact aria-pressed={version === ver} onClick={() => onVersionChange(ver)}>
+                  {ver}
+                </Button>
+              ))}
+            </div>
+            <Button compact onClick={() => {
+              addVersionRow(specimenId, nextVer)
+              onVersionChange(nextVer)
+            }}>
+              + Add {nextVer}
+            </Button>
+          </div>
         )}
       </div>
       {matchingIndices.length > 0 ? (
@@ -179,8 +246,19 @@ function CsvSpecimenStack({ file, specimen, csv }: { file: Asset; specimen: stri
             )
           })}
         </div>
+      ) : specimenId ? (
+        <div className="grid gap-sm p-md">
+          <p className="text-sm text-muted">
+            No CSV row exists yet for <span className="font-mono">{versionStem(specimenId, version)}</span>.
+          </p>
+          <div>
+            <Button primary onClick={() => addVersionRow(specimenId, version)}>
+              Create row for {versionStem(specimenId, version)}
+            </Button>
+          </div>
+        </div>
       ) : (
-        <Status>{specimen ? `No CSV row matches ${specimen}.` : 'Select a specimen to edit its CSV metadata.'}</Status>
+        <Status>Select a specimen to edit its CSV metadata.</Status>
       )}
       <div className="grid gap-xs border-t border-line p-md">
         <DraftStatus dirty={dirty} storageError={storageError} />
@@ -193,9 +271,23 @@ function CsvSpecimenStack({ file, specimen, csv }: { file: Asset; specimen: stri
   )
 }
 
-export function CsvEditor({ files, path, onSelect, specimen, csv, variant = 'table' }: {
-  files: Asset[]; path: string | undefined; onSelect: (path: string) => void
-  specimen: string | undefined; csv: ReturnType<typeof useCsv>
+export function CsvEditor({
+  files,
+  path,
+  onSelect,
+  specimen,
+  version,
+  onVersionChange,
+  csv,
+  variant = 'table',
+}: {
+  files: Asset[]
+  path: string | undefined
+  onSelect: (path: string) => void
+  specimen: Specimen | undefined
+  version: string
+  onVersionChange: (version: string) => void
+  csv: ReturnType<typeof useCsv>
   variant?: 'table' | 'sidebar'
 }) {
   const file = files.find((item) => item.path === path)
@@ -209,9 +301,9 @@ export function CsvEditor({ files, path, onSelect, specimen, csv, variant = 'tab
       {!file ? (
         <Status>No CSV files found.</Status>
       ) : variant === 'sidebar' ? (
-        <CsvSpecimenStack key={file.path} file={file} specimen={specimen} csv={csv} />
+        <CsvSpecimenStack key={file.path} file={file} specimen={specimen} version={version} onVersionChange={onVersionChange} csv={csv} />
       ) : (
-        <CsvTable key={file.path} file={file} specimen={specimen} csv={csv} />
+        <CsvTable key={file.path} file={file} specimen={specimen} version={version} onVersionChange={onVersionChange} csv={csv} />
       )}
     </Panel>
   )
