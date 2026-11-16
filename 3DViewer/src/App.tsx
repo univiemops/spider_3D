@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CsvEditor } from './components/CsvEditor'
+import { GalleryExplorer } from './components/GalleryExplorer'
 import { ShortcutsInfo } from './components/ShortcutsInfo'
 import { SpecimenList } from './components/SpecimenList'
 import { SpecimenPreview } from './components/SpecimenPreview'
@@ -25,6 +26,7 @@ function Workspace({
   const { specimens, tables } = dataset
   const [showGrid, setShowGrid] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [csvCollapsed, setCsvCollapsed] = useState(false)
   const [selectedId, setSelectedId] = useState<string>()
   const [versionSelection, setVersionSelection] = useState<{ id?: string; version: string }>({ version: 'v1' })
   const [csvPath, setCsvPath] = useState(tables[0]?.path)
@@ -38,8 +40,8 @@ function Workspace({
   const setVersion = (next: string) => setVersionSelection({ id: specimen?.id, version: next })
 
   const filters = useSpecimenFilters(specimens, specimen?.id, csv.document, csv.rows)
-  const isGallery = view === 'gallery'
-  const gridColsClass = isGallery
+  const showCsvSidebar = !csvCollapsed
+  const gridColsClass = showCsvSidebar
     ? (sidebarCollapsed ? 'lg:grid-cols-gallery' : 'lg:grid-cols-gallery-open')
     : (sidebarCollapsed ? '' : 'lg:grid-cols-workspace')
 
@@ -99,6 +101,11 @@ function Workspace({
         onViewChange(view === 'default' ? 'gallery' : 'default')
         return
       }
+      if (event.key.toLowerCase() === 'm') {
+        event.preventDefault()
+        setCsvCollapsed((prev) => !prev)
+        return
+      }
       if (event.key.toLowerCase() === 'g') {
         event.preventDefault()
         setShowGrid((prev) => !prev)
@@ -147,20 +154,27 @@ function Workspace({
             </p>
           )}
         </div>
-        {sidebarCollapsed && (
-          <div className="flex items-center gap-xs" role="group" aria-label="Specimen navigation">
-            <Button compact aria-label="Previous specimen" title="Previous specimen"
-              disabled={!filters.previousSpecimen}
-              onClick={() => filters.previousSpecimen && setSelectedId(filters.previousSpecimen.id)}>
-              <span aria-hidden="true">←</span> Prev
+        <div className="flex flex-wrap items-center gap-xs">
+          {sidebarCollapsed && (
+            <div className="flex items-center gap-xs" role="group" aria-label="Specimen navigation">
+              <Button compact aria-label="Previous specimen" title="Previous specimen"
+                disabled={!filters.previousSpecimen}
+                onClick={() => filters.previousSpecimen && setSelectedId(filters.previousSpecimen.id)}>
+                <span aria-hidden="true">←</span> Prev
+              </Button>
+              <Button compact aria-label="Next specimen" title="Next specimen"
+                disabled={!filters.nextSpecimen}
+                onClick={() => filters.nextSpecimen && setSelectedId(filters.nextSpecimen.id)}>
+                Next <span aria-hidden="true">→</span>
+              </Button>
+            </div>
+          )}
+          {csvCollapsed && (
+            <Button compact aria-expanded={false} onClick={() => setCsvCollapsed(false)}>
+              CSV metadata <span aria-hidden="true">«</span>
             </Button>
-            <Button compact aria-label="Next specimen" title="Next specimen"
-              disabled={!filters.nextSpecimen}
-              onClick={() => filters.nextSpecimen && setSelectedId(filters.nextSpecimen.id)}>
-              Next <span aria-hidden="true">→</span>
-            </Button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
       <div className={'grid items-start gap-md ' + gridColsClass}>
         {!sidebarCollapsed && (
@@ -172,55 +186,48 @@ function Workspace({
             onCollapse={() => setSidebarCollapsed(true)}
           />
         )}
-        {isGallery ? (
-          <>
-            <div className="min-w-0">
-              {specimen ? (
-                <SpecimenPreview
-                  key={specimen.id}
-                  specimen={specimen}
-                  version={version}
-                  onVersionChange={setVersion}
-                  showGrid={showGrid}
-                  onGridChange={setShowGrid}
-                  large
-                />
-              ) : <Status>No images or models found.</Status>}
-            </div>
-            <CsvEditor
-              files={tables}
-              path={csvPath}
-              onSelect={setCsvPath}
-              csv={csv}
+        <div className="min-w-0">
+          {view === 'gallery' ? (
+            <GalleryExplorer
+              specimens={filters.filtered}
+              providers={filters.providers}
+              selectedId={specimen?.id}
+              selectedVersion={version}
+              onSelect={(id, ver) => {
+                setSelectedId(id)
+                if (ver) setVersionSelection({ id, version: ver })
+              }}
+              onOpenDefault={(id, ver) => {
+                setSelectedId(id)
+                if (ver) setVersionSelection({ id, version: ver })
+                onViewChange('default')
+              }}
+            />
+          ) : specimen ? (
+            <SpecimenPreview
+              key={specimen.id}
               specimen={specimen}
               version={version}
               onVersionChange={setVersion}
-              variant="sidebar"
+              showGrid={showGrid}
+              onGridChange={setShowGrid}
+              large
             />
-          </>
-        ) : (
-          <div className="grid min-w-0 gap-md">
-            {specimen ? (
-              <SpecimenPreview
-                key={specimen.id}
-                specimen={specimen}
-                version={version}
-                onVersionChange={setVersion}
-                showGrid={showGrid}
-                onGridChange={setShowGrid}
-              />
-            ) : <Status>No images or models found.</Status>}
-            <CsvEditor
-              files={tables}
-              path={csvPath}
-              onSelect={setCsvPath}
-              csv={csv}
-              specimen={specimen}
-              version={version}
-              onVersionChange={setVersion}
-              variant="table"
-            />
-          </div>
+          ) : (
+            <Status>No images or models found.</Status>
+          )}
+        </div>
+        {showCsvSidebar && (
+          <CsvEditor
+            files={tables}
+            path={csvPath}
+            onSelect={setCsvPath}
+            csv={csv}
+            specimen={specimen}
+            version={version}
+            onVersionChange={setVersion}
+            onCollapse={() => setCsvCollapsed(true)}
+          />
         )}
       </div>
     </>

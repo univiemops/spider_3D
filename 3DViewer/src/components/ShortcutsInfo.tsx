@@ -30,11 +30,16 @@ export function ShortcutsInfo() {
         <div className="w-shortcuts-info max-w-[90vw] rounded-panel border border-line bg-surface p-md text-xs shadow-lg">
           <p className="mb-sm font-semibold text-ink">Keyboard shortcuts</p>
           <dl className="grid grid-cols-[1fr_auto] items-center gap-x-md gap-y-xs">
-            <dt className="text-muted">Toggle sidebar</dt>
+            <dt className="text-muted">Toggle specimens</dt>
             <dd className="flex items-center justify-end gap-2xs">
               <Kbd>Ctrl</Kbd>
               <span className="text-muted">+</span>
               <Kbd>B</Kbd>
+            </dd>
+
+            <dt className="text-muted">Toggle CSV sidebar</dt>
+            <dd className="flex items-center justify-end gap-2xs">
+              <Kbd>M</Kbd>
             </dd>
 
             <dt className="text-muted">Prev / Next specimen</dt>
