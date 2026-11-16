@@ -32,6 +32,7 @@
   --spacing-row-number: 4rem;
   --spacing-csv-search: 12rem;
   --spacing-model-info: 16rem;
+  --spacing-shortcuts-info: 19rem;
   --spacing-csv-cell: 11rem;
   --spacing-panel-header: 3rem;
   --radius-control: 0.25rem;
@@ -95,6 +96,10 @@
 
   .control {
     @apply rounded-control border border-line bg-surface;
+  }
+
+  .kbd {
+    @apply inline-flex min-w-6 items-center justify-center rounded-control border border-line bg-subtle px-xs py-2xs font-mono text-xs font-medium text-ink;
   }
 
   .button-primary {

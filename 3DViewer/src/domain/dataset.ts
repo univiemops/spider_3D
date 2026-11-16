@@ -55,6 +55,14 @@ export function specimenVersions(specimen: Specimen, csvVersions: string[] = [])
   return [...tags].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
 }
 
+export function nextVersionTag(versions: string[]) {
+  const maxNum = versions.reduce((max, tag) => {
+    const match = tag.match(/\d+/)
+    return match ? Math.max(max, Number(match[0])) : max
+  }, 1)
+  return `v${maxNum + 1}`
+}
+
 export async function fetchText(url: string, signal?: AbortSignal) {
   const response = await fetch(url, { signal })
   if (!response.ok) throw new Error((await response.text()) || 'Could not load the dataset file.')

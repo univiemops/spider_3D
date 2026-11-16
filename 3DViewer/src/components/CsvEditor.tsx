@@ -1,19 +1,11 @@
 import { useState } from 'react'
 import type { CsvDocument } from '../domain/csv'
-import { fileName, specimenVersions, versionStem } from '../domain/dataset'
+import { fileName, nextVersionTag, specimenVersions, versionStem } from '../domain/dataset'
 import type { Asset, Specimen } from '../domain/dataset'
 import type { useCsv } from '../hooks/useCsv'
 import { Button, Panel, SearchField, Status } from './ui'
 
 const pageSize = 20
-
-function nextVersionTag(versions: string[]) {
-  const maxNum = versions.reduce((max, tag) => {
-    const match = tag.match(/\d+/)
-    return match ? Math.max(max, Number(match[0])) : max
-  }, 1)
-  return `v${maxNum + 1}`
-}
 
 function CsvCellField({
   document,

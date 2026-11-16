@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CsvEditor } from './components/CsvEditor'
+import { ShortcutsInfo } from './components/ShortcutsInfo'
 import { SpecimenList } from './components/SpecimenList'
 import { SpecimenPreview } from './components/SpecimenPreview'
 import { ThemeSwitch } from './components/ThemeSwitch'
 import { Button, Status } from './components/ui'
-import { versionStem, versionTag } from './domain/dataset'
+import { nextVersionTag, specimenVersions, versionStem, versionTag } from './domain/dataset'
 import type { Dataset } from './domain/dataset'
 import { useCsv } from './hooks/useCsv'
 import { useDataset } from './hooks/useDataset'
@@ -12,14 +13,23 @@ import { useSpecimenFilters } from './hooks/useSpecimenFilters'
 
 type ViewMode = 'default' | 'gallery'
 
-function Workspace({ dataset, view }: { dataset: Dataset; view: ViewMode }) {
+function Workspace({
+  dataset,
+  view,
+  onViewChange,
+}: {
+  dataset: Dataset
+  view: ViewMode
+  onViewChange: (view: ViewMode) => void
+}) {
   const { specimens, tables } = dataset
   const [showGrid, setShowGrid] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [selectedId, setSelectedId] = useState<string>()
   const [versionSelection, setVersionSelection] = useState<{ id?: string; version: string }>({ version: 'v1' })
   const [csvPath, setCsvPath] = useState(tables[0]?.path)
-  const csv = useCsv(tables.find(({ path }) => path === csvPath))
+  const csvFile = tables.find(({ path }) => path === csvPath)
+  const csv = useCsv(csvFile)
   const ratings = csv.document && csv.rows ? csv.document.acceptanceRatings(csv.rows) : undefined
   const specimen = specimens.find(({ id }) => id === selectedId)
     ?? specimens.find(({ image, models }) => image && models.length)
@@ -33,6 +43,95 @@ function Workspace({ dataset, view }: { dataset: Dataset; view: ViewMode }) {
   const gridColsClass = isGallery
     ? (sidebarCollapsed ? 'lg:grid-cols-gallery' : 'lg:grid-cols-gallery-open')
     : (sidebarCollapsed ? '' : 'lg:grid-cols-workspace')
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const mod = event.ctrlKey || event.metaKey
+      if (mod && !event.altKey) {
+        const key = event.key.toLowerCase()
+        if (key === 'b') {
+          event.preventDefault()
+          setSidebarCollapsed((prev) => !prev)
+          return
+        }
+        if (key === 's') {
+          event.preventDefault()
+          if (csvFile && csv.document && csv.rows) {
+            csv.document.export(csvFile.path, csv.rows)
+          }
+          return
+        }
+        return
+      }
+
+      if (mod || event.altKey) return
+      const target = event.target instanceof HTMLElement ? event.target : null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'CANVAS' || target?.isContentEditable) {
+        return
+      }
+
+      if (event.key === 'ArrowLeft') {
+        if (filters.previousSpecimen) {
+          event.preventDefault()
+          setSelectedId(filters.previousSpecimen.id)
+        }
+        return
+      }
+      if (event.key === 'ArrowRight') {
+        if (filters.nextSpecimen) {
+          event.preventDefault()
+          setSelectedId(filters.nextSpecimen.id)
+        }
+        return
+      }
+      if (event.key === '1') {
+        event.preventDefault()
+        onViewChange('default')
+        return
+      }
+      if (event.key === '2') {
+        event.preventDefault()
+        onViewChange('gallery')
+        return
+      }
+      if (event.key.toLowerCase() === 'v') {
+        event.preventDefault()
+        onViewChange(view === 'default' ? 'gallery' : 'default')
+        return
+      }
+      if (event.key.toLowerCase() === 'g') {
+        event.preventDefault()
+        setShowGrid((prev) => !prev)
+        return
+      }
+
+      if (!specimen) return
+      const csvVersions = csv.document && csv.rows ? csv.document.versionsForSpecimen(csv.rows, specimen.id) : []
+      const versions = specimenVersions(specimen, csvVersions)
+      const currentIdx = versions.indexOf(version)
+
+      if (event.key === '[' && currentIdx > 0) {
+        event.preventDefault()
+        setVersionSelection({ id: specimen.id, version: versions[currentIdx - 1] })
+        return
+      }
+      if (event.key === ']' && currentIdx >= 0 && currentIdx + 1 < versions.length) {
+        event.preventDefault()
+        setVersionSelection({ id: specimen.id, version: versions[currentIdx + 1] })
+        return
+      }
+      if (event.key.toLowerCase() === 'n' || event.key === '+') {
+        event.preventDefault()
+        const nextVer = nextVersionTag(versions)
+        csv.addVersionRow(specimen.id, nextVer)
+        setVersionSelection({ id: specimen.id, version: nextVer })
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [csv, csvFile, filters.nextSpecimen, filters.previousSpecimen, onViewChange, specimen, version, view])
 
   return (
     <>
@@ -139,9 +238,10 @@ export default function App() {
       <header className="flex flex-wrap items-center justify-between gap-sm border-b border-line bg-surface px-md py-md sm:px-lg">
         <div className="flex flex-wrap items-center gap-md">
           <h1 className="text-xl font-semibold tracking-tight">3D Viewer</h1>
-          <nav aria-label="View mode" className="flex items-center gap-xs">
+          <nav aria-label="View mode" className="flex flex-wrap items-center gap-xs">
             <Button aria-pressed={view === 'default'} onClick={() => setView('default')}>Default</Button>
             <Button aria-pressed={view === 'gallery'} onClick={() => setView('gallery')}>Gallery</Button>
+            <ShortcutsInfo />
           </nav>
         </div>
         <div className="flex flex-wrap items-center gap-md">
@@ -152,7 +252,7 @@ export default function App() {
         </div>
       </header>
       <main className="grid gap-md px-md py-lg sm:px-lg">
-        {dataset ? <Workspace dataset={dataset} view={view} /> : <Status>{error ?? 'Loading research dataset…'}</Status>}
+        {dataset ? <Workspace dataset={dataset} view={view} onViewChange={setView} /> : <Status>{error ?? 'Loading research dataset…'}</Status>}
       </main>
     </>
   )
