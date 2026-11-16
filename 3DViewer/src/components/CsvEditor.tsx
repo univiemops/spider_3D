@@ -1,10 +1,64 @@
 import { useState } from 'react'
-import { fileName, specimenId } from '../domain/dataset'
+import type { CsvDocument } from '../domain/csv'
+import { fileName } from '../domain/dataset'
 import type { Asset } from '../domain/dataset'
 import type { useCsv } from '../hooks/useCsv'
 import { Button, Panel, SearchField, Status } from './ui'
 
 const pageSize = 20
+
+function CsvCellField({
+  document,
+  rowIndex,
+  column,
+  value,
+  multiline = false,
+  onEdit,
+}: {
+  document: CsvDocument
+  rowIndex: number
+  column: number
+  value: string
+  multiline?: boolean
+  onEdit: (row: number, column: number, value: string) => void
+}) {
+  const header = document.headers[column] || 'Column ' + (column + 1)
+  const label = `${header}, row ${rowIndex + 1}`
+  const options = document.columnOptions(column)
+
+  if (options) {
+    return (
+      <select className="control w-full px-sm py-xs text-sm text-ink" value={value} aria-label={label}
+        onChange={(event) => onEdit(rowIndex, column, event.target.value)}>
+        <option value="">—</option>
+        {options.map((option) => <option key={option} value={option}>{option}</option>)}
+        {value && !options.includes(value) && <option value={value}>{value}</option>}
+      </select>
+    )
+  }
+
+  if (multiline && document.isMultilineColumn(column)) {
+    return (
+      <textarea rows={4} className="control w-full resize-y px-sm py-xs text-sm text-ink" value={value}
+        aria-label={label} placeholder="Short documentation note for the research report…"
+        onChange={(event) => onEdit(rowIndex, column, event.target.value)} />
+    )
+  }
+
+  return (
+    <input className="control w-full px-sm py-xs text-sm text-ink" value={value} aria-label={label}
+      onChange={(event) => onEdit(rowIndex, column, event.target.value)} />
+  )
+}
+
+function DraftStatus({ dirty, storageError }: { dirty: boolean; storageError: boolean }) {
+  return (
+    <p role="status" className="text-xs text-muted">
+      {storageError ? 'Browser storage is unavailable. Export to keep your edits.'
+        : dirty ? 'Draft saved in this browser.' : 'Edits are saved as a browser draft.'}
+    </p>
+  )
+}
 
 function CsvTable({ file, specimen, csv }: { file: Asset; specimen: string | undefined; csv: ReturnType<typeof useCsv> }) {
   const { document, rows, error, dirty, storageError, edit, reset } = csv
@@ -16,11 +70,11 @@ function CsvTable({ file, specimen, csv }: { file: Asset; specimen: string | und
   if (!document.headers.length) return <Status>This CSV is empty.</Status>
 
   const filenameColumn = document.column('file name')
-  const matching = (cells: string[]) => filenameColumn >= 0 && specimen &&
-    specimenId(cells[filenameColumn]).toLowerCase() === specimen.toLowerCase()
+  const matchingIndices = document.matchingRowIndices(rows, specimen)
+  const matching = (index: number) => matchingIndices.has(index)
   const term = query.trim().toLowerCase()
-  const filtered = rows.map((cells, index) => ({ cells, index })).filter(({ cells }) =>
-    (!onlySelected || matching(cells)) && cells.some((value) => value.toLowerCase().includes(term)))
+  const filtered = rows.map((cells, index) => ({ cells, index })).filter(({ cells, index }) =>
+    (!onlySelected || matching(index)) && cells.some((value) => value.toLowerCase().includes(term)))
   const lastPage = Math.max(0, Math.ceil(filtered.length / pageSize) - 1)
   const currentPage = Math.min(page, lastPage)
   const pageRows = filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize)
@@ -44,10 +98,7 @@ function CsvTable({ file, specimen, csv }: { file: Asset; specimen: string | und
             <Button primary onClick={() => document.export(file.path, rows)}>Export CSV</Button>
           </div>
         </div>
-        <p role="status" className="text-xs text-muted">
-          {storageError ? 'Browser storage is unavailable. Export to keep your edits.'
-            : dirty ? 'Draft saved in this browser.' : 'Edits are saved as a browser draft.'}
-        </p>
+        <DraftStatus dirty={dirty} storageError={storageError} />
       </div>
       {pageRows.length > 0 ? (
         <div className="overflow-x-auto" role="region" aria-label="CSV data" tabIndex={0}>
@@ -61,13 +112,11 @@ function CsvTable({ file, specimen, csv }: { file: Asset; specimen: string | und
             </thead>
             <tbody>
               {pageRows.map(({ cells, index }) => (
-                <tr key={index} className={matching(cells) ? 'bg-selected' : undefined}>
+                <tr key={index} className={matching(index) ? 'bg-selected' : undefined}>
                   <th scope="row" className="border-t border-line px-md py-xs font-mono text-xs font-normal text-muted">{index + 1}</th>
                   {cells.map((value, column) => (
                     <td key={column} className="border-t border-line px-sm py-xs">
-                      <input className="control w-full px-sm py-xs" value={value}
-                        aria-label={`${document.headers[column] || 'Column ' + (column + 1)}, row ${index + 1}`}
-                        onChange={(event) => edit(index, column, event.target.value)} />
+                      <CsvCellField document={document} rowIndex={index} column={column} value={value} onEdit={edit} />
                     </td>
                   ))}
                 </tr>
@@ -89,9 +138,65 @@ function CsvTable({ file, specimen, csv }: { file: Asset; specimen: string | und
   )
 }
 
-export function CsvEditor({ files, path, onSelect, specimen, csv }: {
+function CsvSpecimenStack({ file, specimen, csv }: { file: Asset; specimen: string | undefined; csv: ReturnType<typeof useCsv> }) {
+  const { document, rows, error, dirty, storageError, edit, reset } = csv
+  if (error) return <Status>{error}</Status>
+  if (!document || !rows) return <Status>Loading CSV…</Status>
+  if (!document.headers.length) return <Status>This CSV is empty.</Status>
+
+  const matchingIndices = [...document.matchingRowIndices(rows, specimen)]
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-xs border-b border-line bg-subtle px-md py-xs">
+        <span className="text-xs font-medium text-muted">Selected specimen only</span>
+        {matchingIndices.length > 0 && (
+          <span className="font-mono text-xs text-muted">
+            {matchingIndices.map((idx) => `Row ${idx + 1}`).join(', ')}
+          </span>
+        )}
+      </div>
+      {matchingIndices.length > 0 ? (
+        <div className="grid divide-y divide-line">
+          {matchingIndices.map((rowIndex) => {
+            const cells = rows[rowIndex]
+            return (
+              <div key={rowIndex} className="grid gap-sm p-md">
+                {document.headers.map((header, column) => (
+                  <label key={column} className="grid gap-2xs text-xs font-medium text-muted">
+                    <span>{header || `Column ${column + 1}`}</span>
+                    <CsvCellField
+                      document={document}
+                      rowIndex={rowIndex}
+                      column={column}
+                      value={cells[column] ?? ''}
+                      multiline
+                      onEdit={edit}
+                    />
+                  </label>
+                ))}
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        <Status>{specimen ? `No CSV row matches ${specimen}.` : 'Select a specimen to edit its CSV metadata.'}</Status>
+      )}
+      <div className="grid gap-xs border-t border-line p-md">
+        <DraftStatus dirty={dirty} storageError={storageError} />
+        <div className="flex flex-wrap items-center justify-between gap-xs">
+          <Button disabled={!dirty} onClick={reset}>Reset edits</Button>
+          <Button primary onClick={() => document.export(file.path, rows)}>Export CSV</Button>
+        </div>
+      </div>
+    </>
+  )
+}
+
+export function CsvEditor({ files, path, onSelect, specimen, csv, variant = 'table' }: {
   files: Asset[]; path: string | undefined; onSelect: (path: string) => void
   specimen: string | undefined; csv: ReturnType<typeof useCsv>
+  variant?: 'table' | 'sidebar'
 }) {
   const file = files.find((item) => item.path === path)
   return (
@@ -101,7 +206,13 @@ export function CsvEditor({ files, path, onSelect, specimen, csv }: {
         {files.map((asset) => <option value={asset.path} key={asset.path}>{fileName(asset.path)}</option>)}
       </select>
     )}>
-      {file ? <CsvTable key={file.path} file={file} specimen={specimen} csv={csv} /> : <Status>No CSV files found.</Status>}
+      {!file ? (
+        <Status>No CSV files found.</Status>
+      ) : variant === 'sidebar' ? (
+        <CsvSpecimenStack key={file.path} file={file} specimen={specimen} csv={csv} />
+      ) : (
+        <CsvTable key={file.path} file={file} specimen={specimen} csv={csv} />
+      )}
     </Panel>
   )
 }

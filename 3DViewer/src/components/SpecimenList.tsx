@@ -1,70 +1,64 @@
 import { useId, useRef, useState } from 'react'
-import { modelSource } from '../domain/dataset'
-import type { Specimen } from '../domain/dataset'
+import { modelOptions, noRating, photoOptions, useSpecimenFilters } from '../hooks/useSpecimenFilters'
 import { Button, FilterSelect, Panel, SearchField, Status } from './ui'
 
-const noRating = 'no-rating'
-const modelOptions = [
-  { value: 'with', label: 'With 3D models' },
-  { value: 'without', label: 'Without 3D models' },
-]
-const photoOptions = [
-  { value: 'with', label: 'With source photo' },
-  { value: 'without', label: 'Without source photo' },
-]
-
-export function SpecimenList({ specimens, selected, onSelect, ratings }: {
-  specimens: Specimen[]; selected: string | undefined; onSelect: (id: string) => void
-  ratings: Map<string, Set<string>> | undefined
+export function SpecimenList({
+  totalCount,
+  selected,
+  onSelect,
+  filters,
+  onCollapse,
+}: {
+  totalCount: number
+  selected: string | undefined
+  onSelect: (id: string) => void
+  filters: ReturnType<typeof useSpecimenFilters>
+  onCollapse?: () => void
 }) {
   const filtersId = useId()
   const listRef = useRef<HTMLUListElement>(null)
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const [model, setModel] = useState('')
-  const [photo, setPhoto] = useState('')
-  const [provider, setProvider] = useState('')
-  const [rating, setRating] = useState('')
-  const providers = [...new Set(specimens.flatMap(({ models }) => models.map(modelSource)))].sort()
-  const ratingOptions = [...new Set([...ratings?.values() ?? []].flatMap((values) => [...values]))].sort()
-    .map((label) => ({ value: 'rating:' + label, label }))
-  const activeRating = ratings && (rating === noRating || ratingOptions.some(({ value }) => value === rating)) ? rating : ''
-  const selectedFilters = [
-    { key: 'query', label: query.trim(), clear: () => setQuery('') },
-    { key: 'model', label: modelOptions.find(({ value }) => value === model)?.label, clear: () => setModel('') },
-    { key: 'photo', label: photoOptions.find(({ value }) => value === photo)?.label, clear: () => setPhoto('') },
-    { key: 'provider', label: provider, clear: () => setProvider('') },
-    { key: 'rating', label: activeRating === noRating ? 'Unrated' : ratingOptions.find(({ value }) => value === activeRating)?.label, clear: () => setRating('') },
-  ]
-  const term = query.trim().toLowerCase()
-  const filtered = specimens.filter(({ id, image, models }) => {
-    const key = id.toLowerCase()
-    const specimenRatings = ratings?.get(key)
-    return key.includes(term)
-      && (!model || (model === 'with') === (models.length > 0))
-      && (!photo || (photo === 'with') === Boolean(image))
-      && (!provider || models.some((asset) => modelSource(asset) === provider))
-      && (!activeRating || (activeRating === noRating ? !specimenRatings : specimenRatings?.has(activeRating.slice('rating:'.length))))
-  })
-  const selectedIndex = filtered.findIndex(({ id }) => id === selected)
-  const previousIndex = selectedIndex - 1
-  const nextIndex = selectedIndex + 1
+  const {
+    query,
+    setQuery,
+    model,
+    setModel,
+    photo,
+    setPhoto,
+    provider,
+    setProvider,
+    activeRating,
+    setRating,
+    providers,
+    ratingsAvailable,
+    ratingOptions,
+    selectedFilters,
+    hasActiveFilters,
+    clearFilters,
+    filtered,
+    selectedIndex,
+    previousSpecimen,
+    nextSpecimen,
+  } = filters
 
   function navigateTo(index: number) {
-    onSelect(filtered[index].id)
+    const target = filtered[index]
+    if (!target) return
+    onSelect(target.id)
     listRef.current?.children[index]?.scrollIntoView({ block: 'nearest' })
   }
 
-  function clearFilters() {
-    setQuery('')
-    setModel('')
-    setPhoto('')
-    setProvider('')
-    setRating('')
-  }
-
   return (
-    <Panel title="Specimens" action={<span className="text-xs tabular-nums text-muted">{filtered.length} / {specimens.length}</span>}>
+    <Panel title="Specimens" action={(
+      <div className="flex items-center gap-xs">
+        <span className="text-xs tabular-nums text-muted">{filtered.length} / {totalCount}</span>
+        {onCollapse && (
+          <Button compact aria-label="Collapse specimens sidebar" title="Collapse specimens sidebar" onClick={onCollapse}>
+            <span aria-hidden="true">«</span>
+          </Button>
+        )}
+      </div>
+    )}>
       <div className="grid gap-xs border-b border-line p-sm">
         <div className="flex items-center gap-xs">
           <SearchField label="Search specimen ID" placeholder="Search ID" value={query} onChange={setQuery} />
@@ -78,11 +72,11 @@ export function SpecimenList({ specimens, selected, onSelect, ratings }: {
             <FilterSelect label="Source photo" all="Any photo availability" value={photo} onChange={setPhoto} options={photoOptions} />
             {providers.length > 0 && <FilterSelect label="Model provider" all="All providers" value={provider} onChange={setProvider}
               options={providers.map((name) => ({ value: name, label: name }))} />}
-            {ratings && <FilterSelect label="Acceptance rating" all="All ratings" value={activeRating} onChange={setRating}
+            {ratingsAvailable && <FilterSelect label="Acceptance rating" all="All ratings" value={activeRating} onChange={setRating}
               options={[...ratingOptions, { value: noRating, label: 'Unrated' }]} />}
           </div>
         </div>
-        {(query || model || photo || provider || activeRating) && (
+        {hasActiveFilters && (
           <div className="flex flex-wrap items-center gap-xs">
             {selectedFilters.map(({ key, label, clear }) => label && (
               <button key={key} type="button" aria-label={`Remove filter: ${label}`} onClick={clear}
@@ -108,10 +102,10 @@ export function SpecimenList({ specimens, selected, onSelect, ratings }: {
       </ul>
       {!filtered.length && <Status>No specimens match your filters.</Status>}
       <div className="flex justify-between gap-xs border-t border-line p-sm" role="group" aria-label="Specimen navigation">
-        <Button aria-label="Previous specimen" title="Previous specimen" disabled={previousIndex < 0}
-          onClick={() => navigateTo(previousIndex)}><span aria-hidden="true">←</span></Button>
-        <Button aria-label="Next specimen" title="Next specimen" disabled={nextIndex >= filtered.length}
-          onClick={() => navigateTo(nextIndex)}><span aria-hidden="true">→</span></Button>
+        <Button aria-label="Previous specimen" title="Previous specimen" disabled={!previousSpecimen}
+          onClick={() => navigateTo(selectedIndex - 1)}><span aria-hidden="true">←</span></Button>
+        <Button aria-label="Next specimen" title="Next specimen" disabled={!nextSpecimen}
+          onClick={() => navigateTo(selectedIndex + 1)}><span aria-hidden="true">→</span></Button>
       </div>
     </Panel>
   )

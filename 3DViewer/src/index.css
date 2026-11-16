@@ -22,10 +22,13 @@
   --spacing-md: 1rem;
   --spacing-lg: 1.5rem;
   --spacing-preview: clamp(20rem, 60svh, 40rem);
+  --spacing-gallery-preview: clamp(28rem, 74svh, 54rem);
   --spacing-mobile-list: 11rem;
   --spacing-specimen-list: 36rem;
   --spacing-sidebar-min: 13rem;
   --spacing-sidebar-max: 17rem;
+  --spacing-csv-sidebar-min: 19rem;
+  --spacing-csv-sidebar-max: 24rem;
   --spacing-row-number: 4rem;
   --spacing-csv-search: 12rem;
   --spacing-model-info: 16rem;
@@ -37,6 +40,14 @@
 
 @utility grid-cols-workspace {
   grid-template-columns: minmax(var(--spacing-sidebar-min), var(--spacing-sidebar-max)) minmax(0, 1fr);
+}
+
+@utility grid-cols-gallery {
+  grid-template-columns: minmax(0, 1fr) minmax(var(--spacing-csv-sidebar-min), var(--spacing-csv-sidebar-max));
+}
+
+@utility grid-cols-gallery-open {
+  grid-template-columns: minmax(var(--spacing-sidebar-min), var(--spacing-sidebar-max)) minmax(0, 1fr) minmax(var(--spacing-csv-sidebar-min), var(--spacing-csv-sidebar-max));
 }
 
 @layer base {
@@ -78,7 +89,7 @@
 }
 
 @layer components {
-  button[aria-pressed="true"].theme-switch {
+  button.control[aria-pressed="true"] {
     @apply border-accent bg-selected text-accent;
   }
 

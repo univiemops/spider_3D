@@ -1,4 +1,4 @@
-# Scientific 3D Viewer
+# 3D Viewer
 
 Local research workspace for browsing source photographs, inspecting generated 3D models, and editing CSV metadata.
 
@@ -18,11 +18,13 @@ npm.cmd run dev
 
 The server scans `data/` and `models/` inside that folder. It supports JPEG, PNG, WebP, GLB, and CSV, including uppercase extensions. It groups media by filename stem and prefers the original photo in `_All` when there are rating-folder copies. Each GLB remains available under its provider folder name.
 
-The header theme switch follows the system preference until a theme is chosen, then remembers that choice in the browser. The compact Filters button opens controls for photo availability, model availability, provider, and acceptance rating. Active filters can be removed individually or reset together. The 3D preview has a Show grid checkbox that stays selected when switching models. The rating filter uses the open CSV, including draft edits, when it has the File Name and Acceptance Rating columns.
+The header offers **Default** and **Gallery** view modes alongside the theme switch (which follows the system preference until a theme is chosen, then remembers that choice in the browser). **Gallery** mode places a taller side-by-side photo and 3D model comparison next to a right-hand **CSV metadata** sidebar showing only the selected specimen's columns stacked vertically. The left **Specimens** sidebar can be collapsed (`«`) to give the comparison maximum width while keeping Previous/Next navigation in the specimen header bar.
+
+The compact Filters button opens controls for photo availability, model availability, provider, and acceptance rating. Active filters can be removed individually or reset together. The 3D preview has a Show grid checkbox that stays selected when switching models. The rating filter uses the open CSV, including draft edits, when it has the File Name and Acceptance Rating columns.
 
 Click the source photo or use Fullscreen 3D to expand a preview. The 3D viewer offers Lit (original materials), Unlit (base color and texture), Grey, and Wireframe shading. Hover, focus, or tap Model info to inspect the loaded mesh vertex count, distinct texture resolutions, and whether it uses a PBR material.
 
-CSV edits are stored as browser drafts and can be exported as a new CSV. The source files are served read-only. A draft is only restored when its source CSV matches the version it was edited against.
+CSV edits are stored as browser drafts and can be exported as a new CSV. Standard columns (`Acceptance Rating`, `Image Processing`, and `3D Model Quality`) provide preset dropdown menus, and `Notes` provides a multiline field in the Gallery sidebar for research report documentation. The source files are served read-only. A draft is only restored when its source CSV matches the version it was edited against.
 
 `npm.cmd run build` builds the frontend. Use `npm.cmd run preview` locally to serve the built frontend and the dataset API together. Static hosting of `dist/` requires a compatible dataset API.
 

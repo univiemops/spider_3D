@@ -3,6 +3,32 @@ import { fileName, specimenId } from './dataset'
 
 const delimiters = [';', ',', '\t'] as const
 
+export const acceptanceRatingOptions = [
+  'Suitable',
+  'Conditionally Suitable',
+  'Unsuitable',
+] as const
+
+export const imageProcessingOptions = [
+  'Optimized',
+  'Optimization Off',
+  'Sorted Out',
+] as const
+
+export const modelQualityOptions = [
+  'Good',
+  'Acceptable',
+  'Poor / Failed',
+] as const
+
+const columnDropdownOptions: Record<string, readonly string[]> = {
+  'acceptance rating': acceptanceRatingOptions,
+  'image processing': imageProcessingOptions,
+  'image optimization': imageProcessingOptions,
+  '3d model quality': modelQualityOptions,
+  '3d model qulaity': modelQualityOptions,
+}
+
 export class CsvDocument {
   readonly headers: string[]
   readonly rows: string[][]
@@ -21,6 +47,34 @@ export class CsvDocument {
 
   column(name: string) {
     return this.headers.findIndex((header) => header.trim().toLowerCase() === name)
+  }
+
+  columnOptions(column: number): readonly string[] | undefined {
+    const header = this.headers[column]?.trim().toLowerCase() ?? ''
+    return columnDropdownOptions[header]
+  }
+
+  isMultilineColumn(column: number): boolean {
+    const header = this.headers[column]?.trim().toLowerCase() ?? ''
+    return header === 'notes' || header === 'documentation' || header === 'report notes'
+  }
+
+  matchingRowIndices(rows: string[][], specimen: string | undefined): Set<number> {
+    const filename = this.column('file name')
+    if (filename < 0 || !specimen) return new Set()
+    const target = specimen.toLowerCase()
+    const exact = new Set<number>()
+    rows.forEach((row, index) => {
+      if (specimenId(row[filename]).toLowerCase() === target) exact.add(index)
+    })
+    if (exact.size > 0) return exact
+
+    const baseMatch = target.match(/^sp_\d+/)?.[0]
+    if (!baseMatch) return exact
+    rows.forEach((row, index) => {
+      if (specimenId(row[filename]).toLowerCase() === baseMatch) exact.add(index)
+    })
+    return exact
   }
 
   acceptanceRatings(rows: string[][]) {

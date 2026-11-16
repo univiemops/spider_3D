@@ -13,8 +13,8 @@ const shadingModes = [
   { value: 'wireframe', label: 'Wireframe' },
 ] as const
 
-export default function ModelViewport({ asset, showGrid, onGridChange }: {
-  asset: Asset; showGrid: boolean; onGridChange: (visible: boolean) => void
+export default function ModelViewport({ asset, showGrid, onGridChange, large = false }: {
+  asset: Asset; showGrid: boolean; onGridChange: (visible: boolean) => void; large?: boolean
 }) {
   const host = useRef<HTMLDivElement>(null)
   const scene = useRef<ModelScene>(null)
@@ -57,7 +57,7 @@ export default function ModelViewport({ asset, showGrid, onGridChange }: {
 
   return (
     <div ref={target} className="model-viewport">
-      <div className="model-stage relative h-preview bg-subtle">
+      <div className={'model-stage relative bg-subtle ' + (large ? 'h-gallery-preview' : 'h-preview')}>
         <div ref={host} className="model-canvas absolute inset-0" />
         {!ready && <div className="pointer-events-none absolute inset-0 grid place-items-center">
           <Status>{status.error ?? 'Loading model…'}</Status>
