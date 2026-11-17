@@ -84,14 +84,10 @@ export class Dataset {
       if (file.kind === 'model') entry.models.push(file)
       if (file.kind === 'image') {
         const version = versionTag(file.path)
-        const existingIndex = entry.images.findIndex((img) => versionTag(img.path) === version)
-        const inAllFolder = file.path.split('/').includes('_All')
-        if (existingIndex === -1) {
+        if (!entry.images.some((img) => versionTag(img.path) === version)) {
           entry.images.push(file)
-        } else if (inAllFolder) {
-          entry.images[existingIndex] = file
         }
-        if (version === 'v1' && (!entry.image || inAllFolder)) {
+        if (version === 'v1' && !entry.image) {
           entry.image = file
         }
       }
