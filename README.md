@@ -2,7 +2,7 @@
 
 See [REPORT.md](./REPORT.md) for the research report and process documentation.
 
-The local [3D Viewer](./3DViewer/) uses this repository as its default dataset. Run `npm.cmd run dev` from the `3DViewer` folder. It reads source photographs (`data/source_images/`), generated 3D models (`data/models/tripo/` and `data/models/Pixel3d/`), and the central manifest (`data/manifest.csv`). Edits to the CSV are stored in the browser and can be exported as a separate file.
+The local [3D Viewer](./3DViewer/) uses this repository as its default dataset. Run `npm run dev` from the `3DViewer` folder. It reads source photographs (`data/source_images/`), generated 3D models (`data/models/tripo/` and `data/models/Pixel3d/`), and the central manifest (`data/manifest.csv`). Edits to the CSV are stored in the browser and can be exported as a separate file.
 
 The dataset contains 313 source photographs, 224 GLB models (221 from Tripo and 3 from Pixel3d, including `_v2` version runs), and `data/manifest.csv`.
 
