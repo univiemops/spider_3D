@@ -35,16 +35,6 @@ Um den Verarbeitungsprozess jedes einzelnen Bildes und Modells nachvollziehbar f
 
 Zur effizienten Durchführung dieser Begutachtung wurde im Ordner `3DViewer/` eine lokale Web-Applikation entwickelt, die das Ausgangsfoto und das interaktive 3D-Modell direkt nebeneinander darstellt (`Default`), eine Explorer-Galerie (`Gallery` mit einstellbarer Kachelgröße und Foto-/3D-Vorschau) bietet und die direkte Bearbeitung sowie Filterung der CSV-Metadaten pro Exemplar und Modellversion (`v1`, `v2`) ermöglicht.
 
-### Lokalen 3D Viewer starten
-- **Voraussetzungen (Prerequisites):** Installiertes [Node.js](https://nodejs.org/) (inkl. `npm`) sowie ein aktueller Webbrowser mit WebGL-Unterstützung.
-- **Installation & Start:**
-  ```bash
-  cd 3DViewer
-  npm install
-  npm run dev
-  ```
-  Anschließend die im Terminal angezeigte lokale URL (standardmäßig `http://localhost:5173`) im Browser öffnen.
-
 ## 5. Datei- und Ordnerstruktur
 ```text
 spider_3D/
