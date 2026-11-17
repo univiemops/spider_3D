@@ -2,11 +2,16 @@
 
 Local research workspace for browsing source photographs, inspecting generated 3D models, and editing CSV metadata.
 
+## Prerequisites
+
+- [Node.js](https://nodejs.org/) (including `npm`)
+- A modern browser with WebGL support
+
 ## Run locally
 
-```powershell
-npm.cmd install
-npm.cmd run dev
+```bash
+npm install
+npm run dev
 ```
 
 Open the local URL Vite prints. The viewer uses the parent repository folder (`../`) by default. To point it at another dataset, set `DATASET_ROOT` in `3DViewer/.env.local` (or `3DViewer/.env`) or in your shell before starting Vite.
