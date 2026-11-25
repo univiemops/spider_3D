@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CsvEditor } from './components/CsvEditor'
 import { GalleryExplorer } from './components/GalleryExplorer'
+import { RatingsPanel } from './components/RatingsPanel'
 import { ShortcutsInfo } from './components/ShortcutsInfo'
 import { SpecimenList } from './components/SpecimenList'
 import { SpecimenPreview } from './components/SpecimenPreview'
@@ -10,6 +11,7 @@ import { nextVersionTag, specimenVersions, versionStem, versionTag } from './dom
 import type { Dataset } from './domain/dataset'
 import { useCsv } from './hooks/useCsv'
 import { useDataset } from './hooks/useDataset'
+import { useRatings } from './hooks/useRatings'
 import { useSpecimenFilters } from './hooks/useSpecimenFilters'
 
 type ViewMode = 'default' | 'gallery'
@@ -23,7 +25,7 @@ function Workspace({
   view: ViewMode
   onViewChange: (view: ViewMode) => void
 }) {
-  const { specimens, tables } = dataset
+  const { specimens, tables, ratingsTable } = dataset
   const [showGrid, setShowGrid] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [csvCollapsed, setCsvCollapsed] = useState(false)
@@ -32,6 +34,7 @@ function Workspace({
   const [csvPath, setCsvPath] = useState(tables[0]?.path)
   const csvFile = tables.find(({ path }) => path === csvPath)
   const csv = useCsv(csvFile)
+  const { ratings } = useRatings(ratingsTable)
   const specimen = specimens.find(({ id }) => id === selectedId)
     ?? specimens.find(({ image, models }) => image && models.length)
     ?? specimens[0]
@@ -39,7 +42,8 @@ function Workspace({
   const version = versionSelection.id === specimen?.id ? versionSelection.version : defaultVersion
   const setVersion = (next: string) => setVersionSelection({ id: specimen?.id, version: next })
 
-  const filters = useSpecimenFilters(specimens, specimen?.id, csv.document, csv.rows)
+  const filters = useSpecimenFilters(specimens, specimen?.id, csv.document, csv.rows, ratings)
+  const specimenRatings = specimen ? ratings?.get(specimen.id.toLowerCase()) : undefined
   const showCsvSidebar = !csvCollapsed
   const gridColsClass = showCsvSidebar
     ? (sidebarCollapsed ? 'lg:grid-cols-gallery' : 'lg:grid-cols-gallery-open')
@@ -183,6 +187,7 @@ function Workspace({
             selected={specimen?.id}
             onSelect={setSelectedId}
             filters={filters}
+            ratings={ratings}
             onCollapse={() => setSidebarCollapsed(true)}
           />
         )}
@@ -193,6 +198,8 @@ function Workspace({
               providers={filters.providers}
               selectedId={specimen?.id}
               selectedVersion={version}
+              ratings={ratings}
+              sortBy={filters.sortBy}
               onSelect={(id, ver) => {
                 setSelectedId(id)
                 if (ver) setVersionSelection({ id, version: ver })
@@ -218,16 +225,19 @@ function Workspace({
           )}
         </div>
         {showCsvSidebar && (
-          <CsvEditor
-            files={tables}
-            path={csvPath}
-            onSelect={setCsvPath}
-            csv={csv}
-            specimen={specimen}
-            version={version}
-            onVersionChange={setVersion}
-            onCollapse={() => setCsvCollapsed(true)}
-          />
+          <div className="grid gap-md">
+            <CsvEditor
+              files={tables}
+              path={csvPath}
+              onSelect={setCsvPath}
+              csv={csv}
+              specimen={specimen}
+              version={version}
+              onVersionChange={setVersion}
+              onCollapse={() => setCsvCollapsed(true)}
+            />
+            {ratingsTable && <RatingsPanel ratings={specimenRatings} />}
+          </div>
         )}
       </div>
     </>

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { getCachedThumbnail, loadModelThumbnail } from '../domain/ModelThumbnailRenderer'
 import { fileName, modelLabel, modelSource, versionTag } from '../domain/dataset'
 import type { Asset, Specimen } from '../domain/dataset'
+import type { SpecimenRatings } from '../domain/ratings'
+import type { SortField } from '../hooks/useSpecimenFilters'
 import { Button, Panel, Status } from './ui'
 
 type DisplayMode = 'photo' | 'model' | 'both'
@@ -89,6 +91,8 @@ export function GalleryExplorer({
   providers,
   selectedId,
   selectedVersion,
+  ratings,
+  sortBy,
   onSelect,
   onOpenDefault,
 }: {
@@ -96,6 +100,8 @@ export function GalleryExplorer({
   providers: string[]
   selectedId: string | undefined
   selectedVersion: string
+  ratings?: Map<string, SpecimenRatings>
+  sortBy?: SortField
   onSelect: (id: string, version?: string) => void
   onOpenDefault: (id: string, version?: string) => void
 }) {
@@ -293,8 +299,17 @@ export function GalleryExplorer({
                       ))}
                     </div>
                   ) : (
-                    specimen.models.length > 0 && display === 'photo' && (
-                      <span className="font-mono text-xs text-muted">{specimen.models.length} GLB</span>
+                    sortBy ? (
+                      <span className="font-mono text-xs tabular-nums text-muted">
+                        {(() => {
+                          const stat = ratings?.get(specimen.id.toLowerCase())?.[sortBy]
+                          return stat ? `M ${stat.mean.toFixed(1)}` : '—'
+                        })()}
+                      </span>
+                    ) : (
+                      specimen.models.length > 0 && display === 'photo' && (
+                        <span className="font-mono text-xs text-muted">{specimen.models.length} GLB</span>
+                      )
                     )
                   )}
                 </div>

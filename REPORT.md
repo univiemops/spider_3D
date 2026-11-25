@@ -13,8 +13,20 @@ Vor der 3D-Generierung wurden sämtliche 313 Ausgangsbilder (`data/source_images
 | **Unsuitable** | 62 | 19,8 % | **Vorab aussortiert:** Keine Spinne erkennbar, Motiv extrem klein oder stark verschwommen, mehrere sich überlagernde Tiere/Objekte oder künstliche Illustrationen/ClipArt (z. B. `Sp_003.jpg`). |
 | **Gesamt** | **313** | **100,0 %** | Alle Originalbilder des Ausgangsdatensatzes. |
 
-## 3. 3D-Modellgenerierung und Umgang mit der KI-Bildoptimierung
-Für die 3D-Rekonstruktion wurde primär **Tripo 3D** eingesetzt. Insgesamt liegen **221 GLB-Modelle** aus Tripo (sowie **3 Vergleichsmodelle** aus Pixel3d, zusammen **224 GLB-Dateien** unter `data/models/`) vor.
+## 3. 3D-Modellgenerierung, Bereinigung und Umgang mit der KI-Bildoptimierung
+Für die 3D-Rekonstruktion wurde primär **Tripo 3D** eingesetzt. Aus den ursprünglichen 313 Bildern wurden zunächst 221 GLB-Modelle in Tripo (sowie 3 Vergleichsmodelle in Pixel3d) generiert. Für die Veröffentlichung und den finalen Datensatz wurden anschließend nur jene Modelle beibehalten, die:
+1. ein `Acceptance Rating` von **Suitable** oder **Conditionally Suitable** sowie eine `3D Model Quality` von mindestens **Good** aufweisen (**193 Modelle**), und
+2. die anschließende manuelle Endprüfung (Ausschluss von 79 weiteren Modellen aus dieser Auswahl sowie 1 bereits zuvor aussortierten Modell, insgesamt 80 manuell markierte IDs mit visuellen oder anatomischen Schwächen) bestanden haben.
+
+Im finalen, bereinigten Datensatz sind somit **114 hochwertige 3D-Modelle** (`.glb` unter `data/models/tripo/`) inklusive der zugehörigen **114 Ausgangsfotos** (`data/source_images/`) enthalten:
+
+| Finale Auswahl (`Acceptance Rating` + `Good`) | Anzahl | Anteil |
+| :--- | ---: | ---: |
+| **Suitable** | 70 | 61,4 % |
+| **Conditionally Suitable** | 44 | 38,6 % |
+| **Gesamt (finaler Datensatz)** | **114** | **100,0 %** |
+
+Für sämtliche 114 finalen Modelle liegen zudem menschliche Bewertungen in `data/preprocessed_human_ratings.csv` vor.
 
 - **Export-Einstellungen:** Alle Modelle in Tripo wurden einheitlich als **GLB-Dateien (`.glb`)** mit **2K-Texturauflösung** und **ohne PBR-Texturen** exportiert, um eine unverfälschte Darstellung zu gewährleisten.
 - **KI-gestützte Bildoptimierung in Tripo:**  
@@ -33,18 +45,18 @@ Um den Verarbeitungsprozess jedes einzelnen Bildes und Modells nachvollziehbar f
 - **`3D Model Quality`:** Bewertung des erzeugten 3D-Modells (`Good`, `Acceptable`, `Poor / Failed`).
 - **`Notes`:** Kurze Anmerkung zu Besonderheiten, Artefakten oder Ausschlussgründen (z. B. mitrekonstruierte Hände/Objekte oder Abweichungen von der Vorlage).
 
-Zur effizienten Durchführung dieser Begutachtung wurde im Ordner `3DViewer/` eine lokale Web-Applikation entwickelt, die das Ausgangsfoto und das interaktive 3D-Modell direkt nebeneinander darstellt (`Default`), eine Explorer-Galerie (`Gallery` mit einstellbarer Kachelgröße und Foto-/3D-Vorschau) bietet und die direkte Bearbeitung sowie Filterung der CSV-Metadaten pro Exemplar und Modellversion (`v1`, `v2`) ermöglicht.
+Zur effizienten Durchführung dieser Begutachtung und Präsentation wurde im Ordner `3DViewer/` eine lokale Web-Applikation entwickelt, die das Ausgangsfoto und das interaktive 3D-Modell direkt nebeneinander darstellt (`Default`), eine Explorer-Galerie (`Gallery` mit einstellbarer Kachelgröße und Foto-/3D-Vorschau) bietet, in der rechten Seitenleiste direkt unter den CSV-Metadaten Mittelwert ($M$) und Standardabweichung ($SD$) der menschlichen Bewertungen (`fear`, `disgust`, `approach_fear`, `approach_avoidance` aus `data/preprocessed_human_ratings.csv`, unter Berücksichtigung fehlender Werte pro Teilnehmer:in) anzeigt und das Sortieren nach dem Mittelwert jeder Variable sowie das Filtern und Bearbeiten der CSV-Metadaten ermöglicht.
 
 ## 5. Datei- und Ordnerstruktur
 ```text
 spider_3D/
 ├── data/
-│   ├── manifest.csv                # Zentrale Dokumentationstabelle aller Bilder & Modellversionen
-│   ├── source_images/              # Originalbilder aller 313 Spinnen (Sp_001.jpg – Sp_315.jpg)
+│   ├── manifest.csv                    # Zentrale Dokumentationstabelle der 114 finalen Modelle
+│   ├── preprocessed_human_ratings.csv  # Menschliche Bewertungen (fear, disgust, approach_fear, approach_avoidance)
+│   ├── source_images/                  # Originalbilder der 114 finalen Spinnen (.jpg)
 │   └── models/
-│       ├── tripo/                  # 221 mit Tripo generierte 3D-Modelle (2K, ohne PBR, .glb)
-│       └── Pixel3d/                # 3 Vergleichsmodelle aus Pixel3d (.glb)
-├── 3DViewer/                       # Lokales Prüf- und Annotationstool für Fotos, 3D-Modelle & CSV
-└── REPORT.md                       # Dieser Forschungsbericht
+│       └── tripo/                      # 114 bereinigte Tripo-3D-Modelle (2K, ohne PBR, .glb)
+├── 3DViewer/                           # Lokales Prüf- und Visualisierungstool für Fotos, 3D-Modelle, Ratings & CSV
+└── REPORT.md                           # Dieser Forschungsbericht
 ```
 

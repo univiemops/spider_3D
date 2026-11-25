@@ -1,29 +1,20 @@
 import { useState } from 'react'
-import {
-  acceptanceRatingOptions,
-  imageProcessingOptions,
-  modelQualityOptions,
-} from '../domain/csv'
+import { imageProcessingOptions } from '../domain/csv'
 import type { CsvDocument } from '../domain/csv'
 import { modelSource } from '../domain/dataset'
 import type { Specimen } from '../domain/dataset'
+import { ratingVariables } from '../domain/ratings'
+import type { RatingVariable, SpecimenRatings } from '../domain/ratings'
 
 export const noValue = 'no-value'
-
-export const modelOptions = [
-  { value: 'with', label: 'With 3D models' },
-  { value: 'without', label: 'Without 3D models' },
-]
-
-export const photoOptions = [
-  { value: 'with', label: 'With source photo' },
-  { value: 'without', label: 'Without source photo' },
-]
 
 export const notesOptions = [
   { value: 'with', label: 'With notes' },
   { value: 'without', label: 'Without notes' },
 ]
+
+export type SortField = '' | RatingVariable
+export type SortDirection = 'asc' | 'desc'
 
 function buildColumnFilter(
   map: Map<string, Set<string>> | undefined,
@@ -55,53 +46,34 @@ export function useSpecimenFilters(
   selected: string | undefined,
   csvDocument?: CsvDocument,
   csvRows?: string[][],
+  ratings?: Map<string, SpecimenRatings>,
 ) {
   const [query, setQuery] = useState('')
-  const [model, setModel] = useState('')
-  const [photo, setPhoto] = useState('')
   const [provider, setProvider] = useState('')
-  const [rating, setRating] = useState('')
   const [processing, setProcessing] = useState('')
-  const [quality, setQuality] = useState('')
   const [notes, setNotes] = useState('')
+  const [sortBy, setSortBy] = useState<SortField>('')
+  const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
 
-  const ratingsMap = csvDocument && csvRows ? csvDocument.columnValues(csvRows, 'acceptance rating') : undefined
   const processingMap = csvDocument && csvRows ? csvDocument.columnValues(csvRows, 'image processing', 'image optimization') : undefined
-  const qualityMap = csvDocument && csvRows ? csvDocument.columnValues(csvRows, '3d model quality', '3d model qulaity') : undefined
   const notesMap = csvDocument && csvRows ? csvDocument.columnValues(csvRows, 'notes', 'documentation', 'report notes') : undefined
 
   const providers = [...new Set(specimens.flatMap(({ models }) => models.map(modelSource)))].sort()
-  const ratingFilter = buildColumnFilter(ratingsMap, acceptanceRatingOptions, rating)
   const processingFilter = buildColumnFilter(processingMap, imageProcessingOptions, processing)
-  const qualityFilter = buildColumnFilter(qualityMap, modelQualityOptions, quality)
   const notesAvailable = Boolean(notesMap)
   const activeNotes = notesAvailable ? notes : ''
+  const ratingsAvailable = Boolean(ratings && ratings.size > 0)
+  const activeSortBy: SortField = ratingsAvailable ? sortBy : ''
 
   const selectedFilters = [
     { key: 'query', label: query.trim(), clear: () => setQuery('') },
-    { key: 'model', label: modelOptions.find(({ value }) => value === model)?.label, clear: () => setModel('') },
-    { key: 'photo', label: photoOptions.find(({ value }) => value === photo)?.label, clear: () => setPhoto('') },
     { key: 'provider', label: provider, clear: () => setProvider('') },
-    {
-      key: 'rating',
-      label: ratingFilter.active === noValue
-        ? 'Rating: Unrated'
-        : ratingFilter.options.find(({ value }) => value === ratingFilter.active)?.label,
-      clear: () => setRating(''),
-    },
     {
       key: 'processing',
       label: processingFilter.active === noValue
         ? 'Processing: Unset'
         : processingFilter.options.find(({ value }) => value === processingFilter.active)?.label,
       clear: () => setProcessing(''),
-    },
-    {
-      key: 'quality',
-      label: qualityFilter.active === noValue
-        ? '3D Quality: Unrated'
-        : qualityFilter.options.find(({ value }) => value === qualityFilter.active)?.label,
-      clear: () => setQuality(''),
     },
     {
       key: 'notes',
@@ -111,18 +83,28 @@ export function useSpecimenFilters(
   ]
 
   const term = query.trim().toLowerCase()
-  const filtered = specimens.filter(({ id, image, models }) => {
+  const matched = specimens.filter(({ id, models }) => {
     const key = id.toLowerCase()
     const hasNotes = Boolean(notesMap?.get(key)?.size)
     return key.includes(term)
-      && (!model || (model === 'with') === (models.length > 0))
-      && (!photo || (photo === 'with') === Boolean(image))
       && (!provider || models.some((asset) => modelSource(asset) === provider))
-      && matchesColumnFilter(ratingsMap, key, ratingFilter.active)
       && matchesColumnFilter(processingMap, key, processingFilter.active)
-      && matchesColumnFilter(qualityMap, key, qualityFilter.active)
       && (!activeNotes || (activeNotes === 'with') === hasNotes)
   })
+
+  const filtered = activeSortBy
+    ? [...matched].sort((a, b) => {
+        const aVal = ratings?.get(a.id.toLowerCase())?.[activeSortBy]?.mean
+        const bVal = ratings?.get(b.id.toLowerCase())?.[activeSortBy]?.mean
+        if (aVal === undefined && bVal === undefined) {
+          return a.id.localeCompare(b.id, undefined, { numeric: true })
+        }
+        if (aVal === undefined) return 1
+        if (bVal === undefined) return -1
+        const diff = sortDirection === 'desc' ? bVal - aVal : aVal - bVal
+        return diff !== 0 ? diff : a.id.localeCompare(b.id, undefined, { numeric: true })
+      })
+    : matched
 
   const selectedIndex = filtered.findIndex(({ id }) => id === selected)
   const previousSpecimen = selectedIndex > 0 ? filtered[selectedIndex - 1] : undefined
@@ -130,37 +112,42 @@ export function useSpecimenFilters(
 
   function clearFilters() {
     setQuery('')
-    setModel('')
-    setPhoto('')
     setProvider('')
-    setRating('')
     setProcessing('')
-    setQuality('')
     setNotes('')
+  }
+
+  function handleSetSortBy(next: SortField) {
+    setSortBy(next)
+    if (next && !sortBy) {
+      setSortDirection('desc')
+    }
+  }
+
+  function toggleSortDirection() {
+    setSortDirection((prev) => (prev === 'desc' ? 'asc' : 'desc'))
   }
 
   return {
     query,
     setQuery,
-    model,
-    setModel,
-    photo,
-    setPhoto,
     provider,
     setProvider,
-    ratingFilter,
-    setRating,
     processingFilter,
     setProcessing,
-    qualityFilter,
-    setQuality,
     notesAvailable,
     activeNotes,
     setNotes,
     providers,
+    ratingsAvailable,
+    sortBy: activeSortBy,
+    setSortBy: handleSetSortBy,
+    sortDirection,
+    toggleSortDirection,
+    sortOptions: ratingVariables,
     selectedFilters,
     hasActiveFilters: Boolean(
-      query || model || photo || provider || ratingFilter.active || processingFilter.active || qualityFilter.active || activeNotes,
+      query || provider || processingFilter.active || activeNotes,
     ),
     clearFilters,
     filtered,

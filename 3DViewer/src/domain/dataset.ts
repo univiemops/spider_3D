@@ -72,9 +72,12 @@ export async function fetchText(url: string, signal?: AbortSignal) {
 export class Dataset {
   readonly specimens: Specimen[]
   readonly tables: Asset[]
+  readonly ratingsTable?: Asset
 
   constructor(files: Asset[]) {
-    this.tables = files.filter((file) => file.kind === 'csv')
+    const csvFiles = files.filter((file) => file.kind === 'csv')
+    this.ratingsTable = csvFiles.find((file) => /human_ratings/i.test(fileName(file.path)))
+    this.tables = csvFiles.filter((file) => file !== this.ratingsTable)
     const specimens = new Map<string, Specimen>()
     for (const file of files) {
       if (file.kind === 'csv') continue
